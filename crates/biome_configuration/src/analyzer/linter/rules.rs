@@ -757,6 +757,7 @@ pub enum RuleName {
     UseGetterReturn,
     UseGithubActionsWorkflowJobName,
     UseGithubActionsWorkflowName,
+    UseGithubActionsWorkflowScopedPermissions,
     UseGithubActionsWorkflowStepName,
     UseGlobalRegexInMatchAll,
     UseGlobalRegexInReplaceAll,
@@ -1660,6 +1661,9 @@ impl RuleName {
             Self::UseGetterReturn => "useGetterReturn",
             Self::UseGithubActionsWorkflowJobName => "useGithubActionsWorkflowJobName",
             Self::UseGithubActionsWorkflowName => "useGithubActionsWorkflowName",
+            Self::UseGithubActionsWorkflowScopedPermissions => {
+                "useGithubActionsWorkflowScopedPermissions"
+            }
             Self::UseGithubActionsWorkflowStepName => "useGithubActionsWorkflowStepName",
             Self::UseGlobalRegexInMatchAll => "useGlobalRegexInMatchAll",
             Self::UseGlobalRegexInReplaceAll => "useGlobalRegexInReplaceAll",
@@ -2563,6 +2567,7 @@ impl RuleName {
             Self::UseGetterReturn => RuleGroup::Suspicious,
             Self::UseGithubActionsWorkflowJobName => RuleGroup::Nursery,
             Self::UseGithubActionsWorkflowName => RuleGroup::Nursery,
+            Self::UseGithubActionsWorkflowScopedPermissions => RuleGroup::Nursery,
             Self::UseGithubActionsWorkflowStepName => RuleGroup::Nursery,
             Self::UseGlobalRegexInMatchAll => RuleGroup::Nursery,
             Self::UseGlobalRegexInReplaceAll => RuleGroup::Nursery,
@@ -3473,6 +3478,9 @@ impl std::str::FromStr for RuleName {
             "useGetterReturn" => Ok(Self::UseGetterReturn),
             "useGithubActionsWorkflowJobName" => Ok(Self::UseGithubActionsWorkflowJobName),
             "useGithubActionsWorkflowName" => Ok(Self::UseGithubActionsWorkflowName),
+            "useGithubActionsWorkflowScopedPermissions" => {
+                Ok(Self::UseGithubActionsWorkflowScopedPermissions)
+            }
             "useGithubActionsWorkflowStepName" => Ok(Self::UseGithubActionsWorkflowStepName),
             "useGlobalRegexInMatchAll" => Ok(Self::UseGlobalRegexInMatchAll),
             "useGlobalRegexInReplaceAll" => Ok(Self::UseGlobalRegexInReplaceAll),
