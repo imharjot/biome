@@ -5,7 +5,7 @@ use crate::mutation::JsMutation;
 use crate::plugin_api::JsPluginApi;
 use crate::rule_context::create_rule_context;
 use crate::semantic::register_semantic;
-use crate::source::read_module_source;
+use crate::source::JsModuleCache;
 use crate::token::JsAstToken;
 use crate::trivia::JsTriviaPiece;
 use biome_analyze::{PluginDiagnosticEntry, ServiceBag};
@@ -22,13 +22,13 @@ use boa_engine::{
 };
 use camino::Utf8Path;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 use boa_engine::context::time::StdClock as Clock;
 
 pub struct JsExecContext {
     ctx: Context,
-    fs: Arc<dyn FsWithResolverProxy>,
+    module_loader: Rc<JsModuleLoader>,
     api: JsPluginApi,
 }
 
@@ -57,7 +57,14 @@ pub struct JsPluginRule {
 
 impl JsExecContext {
     pub fn new(fs: Arc<dyn FsWithResolverProxy>) -> JsResult<Self> {
-        let module_loader = Rc::new(JsModuleLoader::new(fs.clone()));
+        Self::new_with_cache(fs, Weak::new())
+    }
+
+    pub fn new_with_cache(
+        fs: Arc<dyn FsWithResolverProxy>,
+        cache: Weak<JsModuleCache>,
+    ) -> JsResult<Self> {
+        let module_loader = Rc::new(JsModuleLoader::new_with_cache(fs, cache));
         let api = JsPluginApi::new();
         let mut ctx = Context::builder()
             .clock(Rc::new(Clock::default()))
@@ -77,7 +84,11 @@ impl JsExecContext {
             api.create_module(&mut ctx),
         );
 
-        Ok(Self { ctx, fs, api })
+        Ok(Self {
+            ctx,
+            module_loader,
+            api,
+        })
     }
 
     #[inline]
@@ -88,7 +99,7 @@ impl JsExecContext {
     pub fn import_module(&mut self, path: impl AsRef<Utf8Path>) -> JsResult<Module> {
         let ctx = &mut self.ctx;
         let path = path.as_ref();
-        let source = read_module_source(&self.fs, path)?;
+        let source = self.module_loader.read_source(path)?;
         let source = Source::from_bytes(source.as_bytes()).with_path(path.as_std_path());
         let module = Module::parse(source, None, ctx)?;
 

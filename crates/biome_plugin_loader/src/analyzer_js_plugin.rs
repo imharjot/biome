@@ -15,7 +15,7 @@ use biome_grit_patterns::{
     CompilePatternOptions, GritQuery, GritTargetFile, GritTargetLanguage, GritTargetLanguageNode,
     compile_pattern_with_options,
 };
-use biome_js_runtime::{JsExecContext, JsPluginRule};
+use biome_js_runtime::{JsExecContext, JsModuleCache, JsPluginRule};
 use biome_js_syntax::{JsSyntaxElement, JsSyntaxNode};
 use biome_languages::JsFileSource;
 use biome_parser::{AnyParse, NodeParse};
@@ -41,9 +41,11 @@ struct LoadedRule {
 
 fn load_plugin(
     fs: Arc<dyn FsWithResolverProxy>,
+    cache: &Arc<JsModuleCache>,
     path: &Utf8Path,
 ) -> Result<LoadedPlugin, PluginDiagnostic> {
-    let mut ctx = JsExecContext::new(fs)?;
+    // Thread-local contexts can outlive the plugin that owns the Salsa storage.
+    let mut ctx = JsExecContext::new_with_cache(fs, Arc::downgrade(cache))?;
     let module = ctx.import_module(path)?;
     let rules = ctx.load_rules(&module)?;
 
@@ -118,6 +120,7 @@ pub struct AnalyzerJsPlugin {
     path: Utf8PathBuf,
     name: Option<Box<str>>,
     loaded: ThreadLocalCell<LoadedPlugin>,
+    cache: Arc<JsModuleCache>,
 
     /// The union of the syntax kinds queried by the rules of the plugin.
     /// Extracted once at load time, since `query()` can be called from threads
@@ -146,7 +149,8 @@ impl AnalyzerJsPlugin {
     ) -> Result<Self, PluginDiagnostic> {
         // Load the plugin in the main thread here to catch errors while loading,
         // and to extract the queried kinds.
-        let plugin = load_plugin(fs.clone(), path)?;
+        let cache = Arc::default();
+        let plugin = load_plugin(fs.clone(), &cache, path)?;
 
         let mut kinds: Vec<RawSyntaxKind> = plugin
             .rules
@@ -162,6 +166,7 @@ impl AnalyzerJsPlugin {
             path: path.to_owned(),
             name: None,
             loaded: ThreadLocalCell::new(),
+            cache,
             kinds,
             requires_semantic_model: plugin.rules.iter().any(|rule| rule.rule.requires_semantic),
             includes,
@@ -223,7 +228,7 @@ impl AnalyzerPlugin for AnalyzerJsPlugin {
         };
         let mut plugin = match self
             .loaded
-            .get_mut_or_try_init(|| load_plugin(self.fs.clone(), &self.path))
+            .get_mut_or_try_init(|| load_plugin(self.fs.clone(), &self.cache, &self.path))
         {
             Ok(plugin) => plugin,
             Err(err) => {
@@ -1583,6 +1588,43 @@ mod tests {
         );
     }
 
+    #[test]
+    fn workers_see_changes_to_typescript_modules() {
+        let fs = Arc::new(MemoryFileSystem::default());
+        let source = r#"import { ast, defineRule, registerDiagnostic } from "@biomejs/runtime/plugin";
+            import { suffix } from "./helper.ts";
+            const prefix: string = "A";
+            export const rule = defineRule({
+                query: ast("JS_MODULE"),
+                run(root) { registerDiagnostic(root, "information", prefix + suffix); },
+            });"#;
+        fs.insert("/plugin.ts".into(), source);
+        fs.insert("/helper.ts".into(), "export const suffix: string = '1';");
+        let plugin = AnalyzerJsPlugin::load(fs.clone(), "/plugin.ts".into(), None).unwrap();
+        let evaluate = || {
+            let source_type = JsFileSource::js_module();
+            let parse = biome_js_parser::parse("", source_type, JsParserOptions::default());
+            let result = plugin.evaluate(
+                parse.syntax().into(),
+                "/file.js".into(),
+                &services(source_type),
+            );
+            let [entry] = result.entries.as_slice() else {
+                panic!("expected one diagnostic: {result:?}");
+            };
+            PrintDescription(&entry.diagnostic).to_string()
+        };
+        std::thread::scope(|scope| {
+            assert_eq!(scope.spawn(evaluate).join().unwrap(), "A1");
+            fs.insert("/helper.ts".into(), "export const suffix: string = '2';");
+            fs.insert("/plugin.ts".into(), source.replace("\"A\"", "\"B\""));
+            assert_eq!(scope.spawn(evaluate).join().unwrap(), "B2");
+        });
+        let cache = Arc::downgrade(&plugin.cache);
+        drop(plugin);
+        assert!(cache.upgrade().is_none());
+    }
+
     /// TypeScript syntax that generates runtime code can't be erased, so loading fails instead
     /// of silently evaluating broken code.
     #[test]
@@ -2252,7 +2294,7 @@ mod tests {
             let fs = MemoryFileSystem::default();
             fs.insert("/plugin.js".into(), plugin_source);
             let LoadedPlugin { mut ctx, rules } =
-                load_plugin(Arc::new(fs), "/plugin.js".into()).unwrap();
+                load_plugin(Arc::new(fs), &Arc::default(), "/plugin.js".into()).unwrap();
             let ast = ctx.create_js_ast(parse.syntax());
             ctx.call_function(
                 &rules[0].rule.run,
