@@ -1,5 +1,126 @@
 # @biomejs/biome
 
+## 2.6.12
+
+### Patch Changes
+
+- [#13637](https://github.com/biomejs/biome/pull/13637) [`3834197`](https://github.com/biomejs/biome/commit/383419718e8739552c6378889b6788b81fdfd371) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [`noUndeclaredVariables`](https://biomejs.dev/linter/rules/no-undeclared-variables/) for Svelte store subscriptions. The rule now reports a `$store` reference in `<script module>` and in `.svelte.js` and `.svelte.ts` files, because Svelte allows store subscriptions only in the instance script and the template of a component:
+  
+  ```svelte
+  <script module>
+    import { writable } from "svelte/store";
+    export const count = writable(0);
+    export const read = () => $count; // now reported
+  </script>
+  ```
+
+- [#13639](https://github.com/biomejs/biome/pull/13639) [`80b4010`](https://github.com/biomejs/biome/commit/80b40101cc4f8f875aa5276dee83c2663c221332) Thanks [@ematipico](https://github.com/ematipico)! - When Full Support is enabled, fixed the formatting of Svelte and Astro expressions that start on a new line, such as `on:click={⏎ () => count++ }`. Biome left their code unformatted the first time and formatted it the second time.
+
+- [#13637](https://github.com/biomejs/biome/pull/13637) [`3834197`](https://github.com/biomejs/biome/commit/383419718e8739552c6378889b6788b81fdfd371) Thanks [@ematipico](https://github.com/ematipico)! - Improved name resolution in Svelte components when Full Support is enabled. Names declared by `{#each}`, `{#snippet}`, `{#await}`, and `{@const}` are now visible only inside their block, so [`noUnusedVariables`](https://biomejs.dev/linter/rules/no-unused-variables/) and [`noUnusedImports`](https://biomejs.dev/linter/rules/no-unused-imports/) now report a script binding that such a name shadows. In components that use legacy syntax, such as `$:` or `export let`, these rules and [`noUndeclaredVariables`](https://biomejs.dev/linter/rules/no-undeclared-variables/) no longer report anything.
+  
+  The import `item` is now reported as unused:
+  
+  ```svelte
+  <script>
+    import item from "./item.js";
+    let items = [];
+  </script>
+  
+  {#each items as item}{item}{/each}
+  ```
+
+- [#13724](https://github.com/biomejs/biome/pull/13724) [`d58b407`](https://github.com/biomejs/biome/commit/d58b4079b9b4a7f4916c711a6fea0e6f956fae70) Thanks [@Athish2002](https://github.com/Athish2002)! - Fixed [#11940](https://github.com/biomejs/biome/issues/11940): Changed [`useShorthandFunctionType`](https://biomejs.dev/linter/rules/use-shorthand-function-type/) from a safe fix to an unsafe fix, because converting an interface with a call signature into a `type` alias breaks declaration merging and module/global augmentations.
+
+- [#13638](https://github.com/biomejs/biome/pull/13638) [`8eee7af`](https://github.com/biomejs/biome/commit/8eee7af6ee4c3a7d42f7d68d01e6962db00a6c6c) Thanks [@ematipico](https://github.com/ematipico)! - Improved the support of Svelte `{#await}` blocks when Full Support is enabled. Biome now parses and formats destructuring patterns after `then` and `catch`, and reports the patterns that Svelte rejects, such as `{:then value = fallback}`.
+  
+  ```diff
+  -{#await promise then {data,items:[first]}}
+  +{#await promise then { data, items: [first] }}
+  ```
+
+- [#13639](https://github.com/biomejs/biome/pull/13639) [`80b4010`](https://github.com/biomejs/biome/commit/80b40101cc4f8f875aa5276dee83c2663c221332) Thanks [@ematipico](https://github.com/ematipico)! - Fixed the formatting of Svelte and Astro expressions that end with a `//` comment when Full Support is enabled. Biome printed the closing `}` after the comment, which turned the comment into text of the page.
+  
+  ```diff
+  -<p>{total // in euros
+  -}</p>
+  +<p>
+  +	{total // in euros
+  +	}
+  +</p>
+  ```
+
+- [#13638](https://github.com/biomejs/biome/pull/13638) [`8eee7af`](https://github.com/biomejs/biome/commit/8eee7af6ee4c3a7d42f7d68d01e6962db00a6c6c) Thanks [@ematipico](https://github.com/ematipico)! - Fixed parse errors on Svelte components that the Svelte compiler accepts, when Full Support is enabled:
+  
+  - Each blocks without an item, such as `{#each items}...{/each}`, are now valid.
+  - A component is now TypeScript when its first `<script>` with a `lang` attribute has `lang="ts"`. Previously, a `<script>` without `lang` next to `<script module lang="ts">` was parsed as JavaScript.
+  - Directive names can now start with a store subscription, such as `$store` in `use:$store.action`.
+
+- [#13640](https://github.com/biomejs/biome/pull/13640) [`8158e22`](https://github.com/biomejs/biome/commit/8158e22fb10c12865f780b29ae50198abc89014c) Thanks [@ematipico](https://github.com/ematipico)! - Fixed false positives of [`useHeadingContent`](https://biomejs.dev/linter/rules/use-heading-content/), [`useAnchorContent`](https://biomejs.dev/linter/rules/use-anchor-content/), and [`useControlLabel`](https://biomejs.dev/linter/rules/use-control-label/) in HTML-ish files when Full Support is enabled. The rules reported an element as empty when its content is a `<slot>`. The following code is now valid:
+  
+  ```vue
+  <template>
+    <h1><slot /></h1>
+  </template>
+  ```
+
+- [#13640](https://github.com/biomejs/biome/pull/13640) [`8158e22`](https://github.com/biomejs/biome/commit/8158e22fb10c12865f780b29ae50198abc89014c) Thanks [@ematipico](https://github.com/ematipico)! - Fixed false positives of [`useButtonType`](https://biomejs.dev/linter/rules/use-button-type/), [`useIframeTitle`](https://biomejs.dev/linter/rules/use-iframe-title/), [`useValidAnchor`](https://biomejs.dev/linter/rules/use-valid-anchor/), [`useMediaCaption`](https://biomejs.dev/linter/rules/use-media-caption/), and [`useIframeSandbox`](https://biomejs.dev/linter/rules/use-iframe-sandbox/) in Vue, Svelte, and Astro files when Full Support is enabled. The rules reported a missing attribute on an element with a spread attribute, which can provide it. The rules now ignore such elements, as they do in JSX. `useMediaCaption` ignores a `video` with a spread attribute, which can provide `muted`, but still reports an `audio`, because a spread attribute can't provide its caption track:
+  
+  ```svelte
+  <button {...props}>Save</button>
+  ```
+
+- [#13639](https://github.com/biomejs/biome/pull/13639) [`80b4010`](https://github.com/biomejs/biome/commit/80b40101cc4f8f875aa5276dee83c2663c221332) Thanks [@ematipico](https://github.com/ematipico)! - When Full Support is enabled, fixed the formatting of Svelte attributes such as `0={0}` and `true={true}`. Biome wrote them as the shorthands `{0}` and `{true}`, which Svelte rejects because a shorthand must be an identifier that isn't a reserved word.
+
+- [#13640](https://github.com/biomejs/biome/pull/13640) [`8158e22`](https://github.com/biomejs/biome/commit/8158e22fb10c12865f780b29ae50198abc89014c) Thanks [@ematipico](https://github.com/ematipico)! - Fixed the safe fix of [`useNamingConvention`](https://biomejs.dev/linter/rules/use-naming-convention/) in Vue, Svelte, and Astro components when Full Support is enabled. The fix renamed a variable in the script but not in the template, which broke the component. Biome still reports the variable, and no longer offers the fix when the template uses it:
+  
+  ```svelte
+  <script>
+  	const user_name = "Ada";
+  </script>
+  
+  <p>{user_name}</p>
+  ```
+
+- [#13639](https://github.com/biomejs/biome/pull/13639) [`80b4010`](https://github.com/biomejs/biome/commit/80b40101cc4f8f875aa5276dee83c2663c221332) Thanks [@ematipico](https://github.com/ematipico)! - Fixed range and on-type formatting requests from editors for HTML files, and for Vue, Svelte, and Astro files when Full Support is enabled. Biome formats these files only as a whole, so the language server now answers these requests with no edits instead of reporting an internal error. Formatting the whole document is unchanged.
+
+- [#13640](https://github.com/biomejs/biome/pull/13640) [`8158e22`](https://github.com/biomejs/biome/commit/8158e22fb10c12865f780b29ae50198abc89014c) Thanks [@ematipico](https://github.com/ematipico)! - Improved code fixes applied in bulk, with `--write` in the CLI and the fix-all action in editors:
+  
+  - Biome no longer fixes code that a `biome-ignore` comment covers, in Vue, Svelte, and Astro files when Full Support is enabled, and in code embedded in JavaScript and Markdown files.
+  - Rules that read the whole component, such as [`noUnusedImports`](https://biomejs.dev/linter/rules/no-unused-imports/) and [`useConst`](https://biomejs.dev/linter/rules/use-const/), now apply all their fixes in one run, in Vue, Svelte, and Astro files when Full Support is enabled.
+  - Biome now writes back the fixes of Vue directive values, such as `@click="let a = 1; alert(a)"`, when Full Support is enabled. It leaves a value unchanged, with all of its fixes, when one fix would put the value's own quote inside it, form a character reference such as `&quot;`, or remove the last `;` of an event handler.
+
+- [#13639](https://github.com/biomejs/biome/pull/13639) [`80b4010`](https://github.com/biomejs/biome/commit/80b40101cc4f8f875aa5276dee83c2663c221332) Thanks [@ematipico](https://github.com/ematipico)! - When Full Support is enabled, fixed the formatting of Svelte templates written for a preprocessor, such as `<template lang="pug">` or `<template type="text/pug">`. Biome reflowed their content as HTML, which broke the indentation that Pug relies on. Biome now keeps the content of a top-level `<template>` whose `lang` or `type` names a language other than HTML as it's written.
+
+- [#13640](https://github.com/biomejs/biome/pull/13640) [`8158e22`](https://github.com/biomejs/biome/commit/8158e22fb10c12865f780b29ae50198abc89014c) Thanks [@ematipico](https://github.com/ematipico)! - Fixed a false positive of [`noDuplicateAttributes`](https://biomejs.dev/linter/rules/no-duplicate-attributes/) in Svelte components when Full Support is enabled. The rule reported an element with several `on:` directives for the same event, which Svelte allows. The following code is now valid:
+  
+  ```svelte
+  <button on:click={save} on:click={close}>Save</button>
+  ```
+
+- [#13637](https://github.com/biomejs/biome/pull/13637) [`3834197`](https://github.com/biomejs/biome/commit/383419718e8739552c6378889b6788b81fdfd371) Thanks [@ematipico](https://github.com/ematipico)! - Improved [`useConst`](https://biomejs.dev/linter/rules/use-const/) in Svelte components when Full Support is enabled. The rule now reports `let` declarations that neither the script nor the template reassigns. It no longer reports declarations initialized with `$props()`, `$derived()`, or `$derived.by()` in `.svelte.js` and `.svelte.ts` files.
+  
+  ```svelte
+  <script>
+    let title = "Inventory"; // now reported
+    let count = 0; // still valid, because the template reassigns it
+  </script>
+  
+  <h1>{title}</h1>
+  <button onclick={() => count++}>{count}</button>
+  ```
+
+- [#13640](https://github.com/biomejs/biome/pull/13640) [`8158e22`](https://github.com/biomejs/biome/commit/8158e22fb10c12865f780b29ae50198abc89014c) Thanks [@ematipico](https://github.com/ematipico)! - Fixed a false positive of [`noGlobalAssign`](https://biomejs.dev/linter/rules/no-global-assign/) in Svelte components when Full Support is enabled. The rule reported an assignment in the instance script to a variable that the module script declares, when the variable has the name of a global such as `status`. The following code is now valid:
+  
+  ```svelte
+  <script module>
+  	let status = $state('idle');
+  </script>
+  
+  <script>
+  	status = 'ready';
+  </script>
+  ```
+
 ## 2.6.11
 
 ### Patch Changes
